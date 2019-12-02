@@ -23,15 +23,6 @@ lazy_static! {
 #[derive(Clone, Debug, PartialEq)]
 enum Dir { Left, Right }
 
-impl Dir {
-    fn invert(&self) -> Dir {
-        match self {
-            Dir::Left => Dir::Right,
-            Dir::Right => Dir::Left,
-        }
-    }
-}
-
 impl From<&str> for Dir {
     fn from(s: &str) -> Dir {
         match s {
@@ -50,19 +41,6 @@ enum Op {
     RotateBased{x: char, dir: Dir},
     Reverse{x: usize, y: usize},
     Move{x: usize, y: usize},
-}
-
-impl Op {
-    fn invert(&self) -> Op {
-        match self {
-            Op::SwapPos{x, y} => Op::SwapPos{x: *x, y: *y},
-            Op::SwapLet{x, y} => Op::SwapLet{x: *x, y: *y},
-            Op::Rotate{dir, x} => Op::Rotate{dir: dir.invert(), x: *x},
-            Op::RotateBased{x, dir} => Op::RotateBased{x: *x, dir: dir.invert()},
-            Op::Reverse{x, y} => Op::Reverse{x: *x, y: *y},
-            Op::Move{x, y} => Op::Move{x: *y, y: *x},
-        }
-    }
 }
 
 impl From<&str> for Op {
@@ -158,32 +136,39 @@ fn execute(op: &Op, input: &str) -> String {
     }
 }
 
+fn all_perms(s: &str) -> Vec<String> {
+    use permutohedron::Heap;
+
+    let mut data : Vec<char> = s.chars().collect();
+    let heap = Heap::new(&mut data);
+
+    let mut permutations = Vec::new();
+    for data in heap {
+        permutations.push(data.iter().cloned().collect());
+    }
+    permutations
+}
+
 fn main() {
     let swappos = Op::SwapPos{x: 4, y: 0};
     assert_eq!("ebcda", execute(&swappos, "abcde"));
-    assert_eq!("abcde", execute(&swappos.invert(), &execute(&swappos, "abcde")));
 
     let swaplet = Op::SwapLet{x: 'd', y: 'b'};
     assert_eq!("edcba", execute(&swaplet, "ebcda"));
-    assert_eq!("ebcda", execute(&swaplet.invert(), &execute(&swaplet, "ebcda")));
 
     let reverse = Op::Reverse{x: 0, y: 4};
     assert_eq!("abcde", execute(&reverse, "edcba"));
-    assert_eq!("edcba", execute(&reverse.invert(), &execute(&reverse, "edcba")));
 
     let rot = Op::Rotate{dir: Dir::Left, x: 1};
     assert_eq!("bcdea", execute(&rot, "abcde"));
-    assert_eq!("abcde", execute(&rot.invert(), &execute(&rot, "abcde")));
 
     let mov = Op::Move{x: 1, y: 4};
     assert_eq!("bdeac", execute(&mov, "bcdea"));
-    assert_eq!("bcdea", execute(&mov.invert(), &execute(&mov, "bcdea")));
 
     assert_eq!("abdec", execute(&Op::Move{x: 3, y: 0}, "bdeac"));
 
     let rotb = Op::RotateBased{x: 'b', dir: Dir::Right};
     assert_eq!("ecabd", execute(&rotb, "abdec"));
-    assert_eq!("abdec", execute(&rotb.invert(), &execute(&rotb, "abdec")));
 
     assert_eq!("decab", execute(&Op::RotateBased{x: 'd', dir: Dir::Right}, "ecabd"));
 
@@ -198,5 +183,15 @@ fn main() {
         .lines()
         .map(|s| s.unwrap().deref().into())
         .collect();
-    dbg!(execute_many(&ops,"abcdefgh"));
+    println!("{}", execute_many(&ops,"abcdefgh"));
+
+    let scrambled = "fbgdceah";
+    let perms = all_perms(&scrambled);
+    for perm in perms.iter() {
+        let result = execute_many(&ops, perm);
+        if result == scrambled {
+            println!("{}", perm);
+            break;
+        }
+    }
 }
